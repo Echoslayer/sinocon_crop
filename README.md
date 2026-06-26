@@ -5,6 +5,16 @@
 
 一張照片常疊好幾個箱子（上面那個還可能踩著腳），只要中間那個；箱子可能歪斜、邊緣破裂。
 
+## 驗收標準 / Acceptance
+
+優先序——**MUST 不可為了 SHOULD 讓步**：
+
+- **必須**：①中間箱子完整（沒被切到）；②裁切內沒有上下無關的箱子。
+- **盡量**：①少帶左右無關地板；②拉成正立矩形（箱子本身變形拉不直時，盡力即可）。
+- **可選**：速度快、可後用、解耦。
+
+註：notebook 的 ORB `edge_gap` 是 SHOULD 等級的對齊分數，不直接判 MUST 的通過與否。
+
 ## 狀態 / Status
 
 主流程可用：`data/BH-TA-2B`（47 張）median 0.62%、mean 0.76%、**46/47 < 5%**。
@@ -53,5 +63,6 @@ cv2.imwrite("out.jpg", out)
 
 ## 文件 / Docs
 
-- `docs/adr/0001-core-box-cropping.md` — 方法決策與被否決的替代方案。
+- `docs/adr/` — 架構決策紀錄（見 [索引](docs/adr/README.md)）：0001 裁切方法、0002 緊疊修剪。
+- `tight_stack_experiment.ipynb` — 緊疊分割的演算法比較實驗。
 - `data/` 不進版控（見 `.gitignore`）。

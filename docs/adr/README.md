@@ -1,0 +1,8 @@
+# ADR 索引
+
+架構決策紀錄（Nygard 格式）。ADR 不可改寫；要推翻舊決策請新增一則並標 `Supersedes`。
+
+| # | 標題 | 狀態 |
+|---|------|------|
+| [0001](0001-core-box-cropping.md) | 岩心箱裁切方法 | Accepted |
+| [0002](0002-tight-stack-rim-trim.md) | 緊疊箱子用 rim-pair 修剪，而非替換分割法 | Accepted |
