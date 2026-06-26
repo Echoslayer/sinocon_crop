@@ -1,0 +1,51 @@
+# sinocon_crop
+
+把鑽探岩心箱（藍色塑膠箱）的照片，截出**中央那個箱子**並校正成正立矩形 —
+對應人工裁切的 ground truth。
+
+一張照片常疊好幾個箱子（上面那個還可能踩著腳），只要中間那個；箱子可能歪斜、邊緣破裂。
+
+## 安裝 / Setup
+
+```bash
+uv sync
+uv run jupyter lab crop_box.ipynb
+```
+
+## 用法 / Usage
+
+```python
+import cv2, crop
+out = crop.crop_box(cv2.imread("data/sample/0-4.jpg"))   # 回傳校正後的中央箱
+cv2.imwrite("out.jpg", out)
+```
+
+大圖想快一點：在縮圖上偵測、原圖裁切（偵測 ~40× 快、結果幾乎不變）—
+見 `crop_box.ipynb` 的 `crop_fast` cell。
+
+## 做法 / How it works (`crop.py`)
+
+1. **藍色遮罩** — HSV 門檻（`BLUE_LO/HI`），輕量 morphology（重的會把相鄰箱子黏成一塊）。
+2. **中央帶 `_central_band`** — 靠左右藍色側軌的有無，從一疊箱子中切出中間那個；
+   再沿自身（可能歪斜的）上下 rim 外擴，封頂在 ~2% 高度，避免吃到鄰箱。
+3. **離畫面中心最近的輪廓** → `minAreaRect` 取向，四角**貼到實際箱邊**（圓角無法避免，無可調門檻）。
+4. **`warpPerspective`** 校正成正立矩形。
+
+唯一需要校的旋鈕是 `BLUE_LO/HI`（光線）；幾何沒有逐圖門檻。
+
+## 評估 / Evaluation
+
+`crop_box.ipynb` 用 `edge_gap`（ORB 把裁切配準到 ground truth，量四角位移 % 對角線）
+對 `data/BH-TA-2B/`（47 張）打分：**median 0.6%、44/47 < 5%**。
+
+## 已知限制 / Known limitation
+
+約 3 張（`116-120`、`120-124`、`124-128`）箱子疊太緊、中間沒有地面縫，
+中央帶會多帶到鄰箱一條鏈（~10%，抓的是對的箱子，只是上緣多一條）。
+替代演算法（rim-line 分割）的實驗與比較在 `tight_stack_experiment.ipynb`；
+結論是用 rim-pair 邊界**修剪**側軌 band（而非整碗替換）。
+
+## 文件 / Docs
+
+- `docs/adr/0001-core-box-cropping.md` — 方法決策與被否決的替代方案。
+- `data/` 不進版控（見 `.gitignore`）。
