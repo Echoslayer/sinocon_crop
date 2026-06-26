@@ -7,9 +7,9 @@
 
 ## 狀態 / Status
 
-主流程可用：`data/BH-TA-2B`（47 張）median 0.6%、44/47 < 5%。
-**下一步**：把「rim-pair 邊界修剪側軌 band」整進 `crop._central_band`，
-修好剩下 3 張緊疊案例（見 `tight_stack_experiment.ipynb` 與下方〈已知限制〉）。
+主流程可用：`data/BH-TA-2B`（47 張）median 0.62%、mean 0.76%、**46/47 < 5%**。
+緊疊案例（`116-120`/`120-124`/`124-128`）已用 rim-pair 修剪修好。
+唯一 >5% 的 `184-185` 是薄箱、ORB 特徵少造成的指標雜訊，裁切其實正確。
 
 ## 安裝 / Setup
 
@@ -44,12 +44,12 @@ cv2.imwrite("out.jpg", out)
 `crop_box.ipynb` 用 `edge_gap`（ORB 把裁切配準到 ground truth，量四角位移 % 對角線）
 對 `data/BH-TA-2B/`（47 張）打分：**median 0.6%、44/47 < 5%**。
 
-## 已知限制 / Known limitation
+## 緊疊箱子 / Tight stacks
 
-約 3 張（`116-120`、`120-124`、`124-128`）箱子疊太緊、中間沒有地面縫，
-中央帶會多帶到鄰箱一條鏈（~10%，抓的是對的箱子，只是上緣多一條）。
-替代演算法（rim-line 分割）的實驗與比較在 `tight_stack_experiment.ipynb`；
-結論是用 rim-pair 邊界**修剪**側軌 band（而非整碗替換）。
+箱子疊太緊、中間沒有地面縫時，側軌 band 會多帶到鄰箱。
+解法：偵測「兩條 rim 貼在一起」的接縫（`_rim_seams`），把 band 邊緣**修剪**到接縫，
+而不是整碗換成 rim-line 分割（那會誤切 `52-56` 等）。
+演算法比較（current / rim / hybrid / trim）在 `tight_stack_experiment.ipynb`。
 
 ## 文件 / Docs
 

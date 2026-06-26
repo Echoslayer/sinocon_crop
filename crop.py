@@ -52,6 +52,33 @@ def _box_corners(c):
                     dtype="float32")
 
 
+def _rim_seams(mask):
+    """Row positions where two box rims abut (a tight stack with no ground gap
+    between boxes). Boxes are bounded by full-width horizontal blue bars
+    (rims/dividers) spaced ~one row apart; a gap much smaller than that is two
+    rims touching = a box boundary. Returns those midpoint rows."""
+    h, w = mask.shape
+    hor = cv2.morphologyEx(mask, cv2.MORPH_OPEN,
+                           cv2.getStructuringElement(cv2.MORPH_RECT, (int(w * 0.5), 1)))
+    on = (hor.mean(1) / 255) > 0.45
+    lines, s = [], None
+    for i, v in enumerate(list(on) + [False]):
+        if v and s is None:
+            s = i
+        elif not v and s is not None:
+            lines.append((s + i) // 2); s = None
+    merged = []                                   # fuse peaks within a thick rim
+    for y in lines:
+        if merged and y - merged[-1] < 0.02 * w:
+            merged[-1] = (merged[-1] + y) // 2
+        else:
+            merged.append(y)
+    if len(merged) < 3:
+        return []
+    g = np.diff(merged); med = np.median(g)
+    return [(merged[i] + merged[i + 1]) // 2 for i, x in enumerate(g) if x < 0.5 * med]
+
+
 def _central_band(mask):
     """A photo stacks several boxes whose blue rims can touch, so they don't
     split into separate contours. Each box has blue side-rails down its left
@@ -93,6 +120,18 @@ def _central_band(mask):
         y0 -= 1
     while y1 < h and frac[y1] > 0.1 and y1 - b < cap:
         y1 += 1
+    # Tight stacks have no ground gap, so the rail band can span into a
+    # neighbour box. Clamp the edges to any abutting-rim seam bracketing the
+    # centre. Only fires when such a seam exists inside the band, so loosely
+    # stacked boxes (which have none) are unchanged.
+    cy = h / 2
+    seams = _rim_seams(mask)
+    above = [t for t in seams if y0 < t < cy]
+    below = [t for t in seams if cy < t < y1]
+    if above:
+        y0 = max(above)
+    if below:
+        y1 = min(below)
     return y0, y1
 
 
