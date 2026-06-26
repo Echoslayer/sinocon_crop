@@ -5,6 +5,12 @@
 
 一張照片常疊好幾個箱子（上面那個還可能踩著腳），只要中間那個；箱子可能歪斜、邊緣破裂。
 
+## 狀態 / Status
+
+主流程可用：`data/BH-TA-2B`（47 張）median 0.6%、44/47 < 5%。
+**下一步**：把「rim-pair 邊界修剪側軌 band」整進 `crop._central_band`，
+修好剩下 3 張緊疊案例（見 `tight_stack_experiment.ipynb` 與下方〈已知限制〉）。
+
 ## 安裝 / Setup
 
 ```bash

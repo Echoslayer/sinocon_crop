@@ -54,17 +54,3 @@ diagonal. On `data/BH-TA-2B/` (47 imgs): **median 0.6%, mean ~1.3%, 44/47 < 5%**
   thin strip of the neighbour (~10% gap — right box, loose top edge). Fix path:
   segment tight stacks by the boxes' horizontal rim lines, not the side-rail
   gap. Not hand-tuned, to avoid overfitting.
-
-## Follow-ups
-
-- **Rim-line segmentation investigated** (`tight_stack_experiment.ipynb`).
-  A hybrid of rim-pair (tight) + ground-gap (loose) boundaries fixes all 3
-  tight-stack cases (~10% → ~1%) but regresses others (`52-56` 1.4% → 17.3%),
-  so it is **not** a drop-in replacement. Decision: when implemented, use
-  rim-pair boundaries to **trim** the side-rail band rather than replace it —
-  keeps the loose-stack strength, adds the tight-stack fix. Deferred.
-- **Downscale detection** (`crop_fast` in `crop_box.ipynb`): detect on a 1200px
-  downscale, scale the quad back, warp the original. ~40× faster detection,
-  <0.1% corner drift. Speed only — robustness is unchanged (the tight-stack
-  failure is structural, not resolution-bound). Kept optional, not in the
-  default pipeline.
