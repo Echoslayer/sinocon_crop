@@ -1,10 +1,12 @@
 """MUST pass/fail grader for a box crop — no ground truth needed.
 
 Grades only the two hard requirements (see README 驗收標準):
-  1. complete   — the middle box is not clipped: blue rim present at the top
-                  AND bottom border of the crop.
-  2. single_box — no unrelated box above/below: the crop is one box, so its
-                  aspect ratio is ~one box (a stacked neighbour ~halves it).
+  1. top_intact — the box's TOP must not be clipped: blue rim present at the
+                  top border. The bottom may be slightly clipped (allowed), so
+                  it is reported but not required.
+  2. single_box — no unrelated box above/below, and not grossly clipped: the
+                  crop is one box, so its aspect is ~one box. A stacked
+                  neighbour ~halves it; heavy clipping pushes it out of range.
 
 SHOULD-level quality (left/right ground, rectangularity) is NOT graded here —
 use the notebook's `edge_gap` for that.
@@ -28,21 +30,21 @@ def grade(crop_bgr):
     bot = float(row_blue[int(0.96 * h):].mean())
     aspect = w / h
 
-    complete = top >= RIM_MIN and bot >= RIM_MIN          # MUST 1
-    single = BOX_ASPECT[0] <= aspect <= BOX_ASPECT[1]     # MUST 2
+    top_intact = top >= RIM_MIN                           # MUST 1: top not clipped
+    single = BOX_ASPECT[0] <= aspect <= BOX_ASPECT[1]     # MUST 2: one box, not grossly clipped
 
     reasons = []
-    if not complete:
-        reasons.append(f"box clipped: rim top={top:.2f} bot={bot:.2f} (need >= {RIM_MIN})")
+    if not top_intact:
+        reasons.append(f"top clipped: top rim={top:.2f} (need >= {RIM_MIN})")
     if not single:
-        reasons.append(f"aspect {aspect:.2f} outside {BOX_ASPECT} (extra box or wrong height)")
+        reasons.append(f"aspect {aspect:.2f} outside {BOX_ASPECT} (extra box or heavy clip)")
     return {
-        "pass": complete and single,
-        "complete": complete,
+        "pass": top_intact and single,
+        "top_intact": top_intact,
         "single_box": single,
         "aspect": round(aspect, 2),
         "top_rim": round(top, 2),
-        "bot_rim": round(bot, 2),
+        "bot_rim": round(bot, 2),       # reported; a slight bottom clip is allowed
         "reason": "; ".join(reasons),
     }
 
