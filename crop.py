@@ -41,15 +41,17 @@ def blue_mask(bgr):
 
 
 def _box_corners(c):
-    """The 4 corners of the box. minAreaRect gives a rough rotated rectangle;
-    we snap each rect corner to the nearest actual point on the box outline.
-    Real points never land in the background (a bounding-box corner can, since
-    its rightmost+bottommost extents don't meet on a tilted box), and this
-    accepts the unavoidable rounded-corner clip. No tunable threshold."""
+    """The 4 corners of the box, ordered tl, tr, br, bl.
+
+    The top and right edges MUST NOT be clipped, so those corners use the
+    box's outer extent (minAreaRect), which sits on the rim's outer edge and
+    keeps the full rim incl. the rounded corner (at the cost of a little
+    background there). The bottom-left may be clipped a little, so it hugs the
+    real outline (nearest hull point) to avoid extra ground."""
     hull = cv2.convexHull(c).reshape(-1, 2).astype(float)
-    rect = cv2.boxPoints(cv2.minAreaRect(c))
-    return np.array([hull[np.argmin(np.linalg.norm(hull - rc, axis=1))] for rc in rect],
-                    dtype="float32")
+    rect = _order_corners(cv2.boxPoints(cv2.minAreaRect(c)))
+    bl = hull[np.argmin(np.linalg.norm(hull - rect[3], axis=1))]
+    return np.array([rect[0], rect[1], rect[2], bl], dtype="float32")
 
 
 def _rim_seams(mask):
@@ -109,29 +111,37 @@ def _central_band(mask):
     if not bands:
         return 0, h
     y0, y1 = min(bands, key=lambda b: abs((b[0] + b[1]) / 2 - h / 2))
-    # Extend over a tilted rim: the rim is a near-full-width blue bar (high row
-    # fraction), whereas a gap to the next box -- ground or a lone side rail --
-    # is low fraction, so this stops there. Capped to a rim's thickness so it
-    # can't run deep into a neighbour box if the gap is faint.
     frac = mask.mean(1) / 255
     cap = int(0.02 * h)
-    a, b = y0, y1
-    while y0 > 0 and frac[y0 - 1] > 0.1 and a - y0 < cap:
-        y0 -= 1
-    while y1 < h and frac[y1] > 0.1 and y1 - b < cap:
-        y1 += 1
-    # Tight stacks have no ground gap, so the rail band can span into a
-    # neighbour box. Clamp the edges to any abutting-rim seam bracketing the
-    # centre. Only fires when such a seam exists inside the band, so loosely
-    # stacked boxes (which have none) are unchanged.
     cy = h / 2
+    # Tight stacks have no ground gap, so the rail band can span into a
+    # neighbour box. Use abutting-rim seams bracketing the centre to bound it.
     seams = _rim_seams(mask)
     above = [t for t in seams if y0 < t < cy]
     below = [t for t in seams if cy < t < y1]
-    if above:
-        y0 = max(above)
+
+    # Bottom edge: a slight clip is acceptable. Clamp to the seam to drop the
+    # box below; otherwise extend a little over a tilted bottom rim.
     if below:
         y1 = min(below)
+    else:
+        b = y1
+        while y1 < h and frac[y1] > 0.1 and y1 - b < cap:
+            y1 += 1
+
+    # Top edge: MUST NOT be clipped. With a box abutting above, start at the
+    # seam then walk up through the touching top-rim blue so the target's whole
+    # top rim is kept (at worst we include the neighbour's bottom-rim strip,
+    # never its cores -- blue stops there). Loose stacks just recover a tilted
+    # rim, capped.
+    if above:
+        y0 = max(above)
+        while y0 > 0 and frac[y0 - 1] > 0.5:
+            y0 -= 1
+    else:
+        a = y0
+        while y0 > 0 and frac[y0 - 1] > 0.1 and a - y0 < cap:
+            y0 -= 1
     return y0, y1
 
 

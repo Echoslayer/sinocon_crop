@@ -9,7 +9,7 @@
 
 優先序——**MUST 不可為了 SHOULD 讓步**：
 
-- **必須**：①箱子**上緣不可切到**（下緣切到一點還可以）；②裁切內沒有上下無關的箱子。
+- **必須**：①箱子**上緣不可切**、②**右緣不可切**（下緣、左緣切到一點還可以）；③裁切內沒有上下無關的箱子。
 - **盡量**：①少帶左右無關地板；②拉成正立矩形（箱子本身變形拉不直時，盡力即可）。
 - **可選**：速度快、可後用、解耦。
 
@@ -17,9 +17,9 @@
 
 ## 狀態 / Status
 
-主流程可用：`data/BH-TA-2B`（47 張）median 0.62%、mean 0.76%、**46/47 < 5%**。
-緊疊案例（`116-120`/`120-124`/`124-128`）已用 rim-pair 修剪修好。
-唯一 >5% 的 `184-185` 是薄箱、ORB 特徵少造成的指標雜訊，裁切其實正確。
+`data/BH-TA-2B`（47 張）全數通過 MUST（上緣、右緣不切、單一箱）：全解析度 `crop_box` 47/47；
+`crop_must`（快路徑 + 退回全解析度）也 47/47。上/右緣不切是靠四角的**上緣與右緣用外緣（minAreaRect）**、
+左下角貼邊；緊疊上緣用 rim band 收進完整頂 rim。
 
 ## 安裝 / Setup
 
@@ -43,15 +43,15 @@ cv2.imwrite("out.jpg", out)
 
 ```python
 import grade
-grade.grade(out)   # {'pass': True, 'complete': True, 'single_box': True, 'aspect': 2.91, ...}
+grade.grade(out)   # {'pass': True, 'top_intact': True, 'right_intact': True, 'single_box': True, ...}
 ```
 
 ## 做法 / How it works (`crop.py`)
 
 1. **藍色遮罩** — HSV 門檻（`BLUE_LO/HI`），輕量 morphology（重的會把相鄰箱子黏成一塊）。
 2. **中央帶 `_central_band`** — 靠左右藍色側軌的有無，從一疊箱子中切出中間那個；
-   再沿自身（可能歪斜的）上下 rim 外擴，封頂在 ~2% 高度，避免吃到鄰箱。
-3. **離畫面中心最近的輪廓** → `minAreaRect` 取向，四角**貼到實際箱邊**（圓角無法避免，無可調門檻）。
+   緊疊（無地面縫）時用 rim-pair 接縫收邊，**上緣收進完整頂 rim**（下緣可略切）。
+3. **四角 `_box_corners`** — **上緣、右緣用外緣（minAreaRect）不可切**；左下角貼實際箱邊（可略切）。
 4. **`warpPerspective`** 校正成正立矩形。
 
 唯一需要校的旋鈕是 `BLUE_LO/HI`（光線）；幾何沒有逐圖門檻。
