@@ -8,6 +8,5 @@ dependencies = [
     "numpy>=1.26",
     "jupyter>=1.0",
     "matplotlib>=3.8",
-    # ponytail: color segmentation does the job; uncomment if you switch to a YOLO detector
-    # "ultralytics>=8.2",
+    "ultralytics>=8.4.79",   # YOLO11s-obb route (yolo_*.ipynb); classical crop.py needs only opencv
 ]
