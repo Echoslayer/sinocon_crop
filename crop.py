@@ -1,0 +1,153 @@
+"""Find the central blue core-sample box and perspective-correct it to a rectangle.
+
+The box is bright blue plastic, so HSV color segmentation finds it. Of all blue
+blobs we keep the one whose center is nearest the image center (the photo may
+catch the edge of neighbouring boxes — we only want the middle one).
+"""
+
+import cv2
+import numpy as np
+
+# Blue plastic in HSV. Tune these on the calibration cell in the notebook if a
+# new batch of photos is shot under different light.
+BLUE_LO = np.array([90, 60, 40])
+BLUE_HI = np.array([130, 255, 255])
+
+
+def _order_corners(pts):
+    """Return 4 points as top-left, top-right, bottom-right, bottom-left."""
+    pts = pts.reshape(4, 2).astype("float32")
+    s = pts.sum(1)
+    d = np.diff(pts, axis=1).ravel()
+    return np.array([
+        pts[np.argmin(s)],   # tl: smallest x+y
+        pts[np.argmin(d)],   # tr: smallest y-x
+        pts[np.argmax(s)],   # br: largest x+y
+        pts[np.argmax(d)],   # bl: largest y-x
+    ], dtype="float32")
+
+
+def blue_mask(bgr):
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, BLUE_LO, BLUE_HI)
+    # Light morphology only. A photo often stacks several boxes a thin gap
+    # apart; heavy closing bridges them into one blob and we crop the whole
+    # stack. The blue rim is already a closed loop, so a small close (seal rim
+    # nicks) + open (drop speckle) is enough and keeps the boxes separate.
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, k)
+    return mask
+
+
+def _box_corners(c):
+    """The 4 corners of the box. minAreaRect gives a rough rotated rectangle;
+    we snap each rect corner to the nearest actual point on the box outline.
+    Real points never land in the background (a bounding-box corner can, since
+    its rightmost+bottommost extents don't meet on a tilted box), and this
+    accepts the unavoidable rounded-corner clip. No tunable threshold."""
+    hull = cv2.convexHull(c).reshape(-1, 2).astype(float)
+    rect = cv2.boxPoints(cv2.minAreaRect(c))
+    return np.array([hull[np.argmin(np.linalg.norm(hull - rc, axis=1))] for rc in rect],
+                    dtype="float32")
+
+
+def _central_band(mask):
+    """A photo stacks several boxes whose blue rims can touch, so they don't
+    split into separate contours. Each box has blue side-rails down its left
+    and right edges; the ground gap between boxes does not.
+
+    Detect bands where *both* rails are present (robustly separates boxes),
+    pick the one straddling the image centre, then extend its edges outward
+    while *either* rail is still present — that recovers a tilted top/bottom
+    rim (one side leads the other) without merging into the neighbour box,
+    whose gap has no rail at all."""
+    h = mask.shape[0]
+    xs = np.where(mask.any(0))[0]
+    if len(xs) == 0:
+        return 0, h
+    x0, x1 = xs.min(), xs.max(); m = max(1, int(0.06 * (x1 - x0)))
+    left = mask[:, x0:x0 + m].any(1)
+    right = mask[:, x1 - m:x1].any(1)
+    k = max(1, h // 250)                                  # light smoothing only
+    both = np.convolve((left & right).astype(float), np.ones(k) / k, "same") > 0.5
+    bands, s = [], None
+    for i, v in enumerate(list(both) + [False]):
+        if v and s is None:
+            s = i
+        elif not v and s is not None:
+            if i - s > 0.08 * h:
+                bands.append((s, i))
+            s = None
+    if not bands:
+        return 0, h
+    y0, y1 = min(bands, key=lambda b: abs((b[0] + b[1]) / 2 - h / 2))
+    # Extend over a tilted rim: the rim is a near-full-width blue bar (high row
+    # fraction), whereas a gap to the next box -- ground or a lone side rail --
+    # is low fraction, so this stops there. Capped to a rim's thickness so it
+    # can't run deep into a neighbour box if the gap is faint.
+    frac = mask.mean(1) / 255
+    cap = int(0.02 * h)
+    a, b = y0, y1
+    while y0 > 0 and frac[y0 - 1] > 0.1 and a - y0 < cap:
+        y0 -= 1
+    while y1 < h and frac[y1] > 0.1 and y1 - b < cap:
+        y1 += 1
+    return y0, y1
+
+
+def find_box_quad(bgr, min_area_frac=0.05):
+    """Return the 4 ordered corners of the central box, or None if not found."""
+    mask = blue_mask(bgr)
+    y0, y1 = _central_band(mask)        # isolate the central box from the stack
+    mask[:y0] = 0; mask[y1:] = 0
+    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    h, w = bgr.shape[:2]
+    img_center = np.array([w / 2, h / 2])
+    min_area = min_area_frac * w * h
+
+    best, best_dist = None, np.inf
+    for c in cnts:
+        if cv2.contourArea(c) < min_area:
+            continue
+        M = cv2.moments(c)
+        center = np.array([M["m10"] / M["m00"], M["m01"] / M["m00"]])
+        dist = np.linalg.norm(center - img_center)
+        if dist < best_dist:
+            best, best_dist = c, dist
+
+    if best is None:
+        return None
+    return _order_corners(_box_corners(best))
+
+
+def crop_box(bgr, quad=None):
+    """Warp the detected box to an upright rectangle. Returns the cropped image."""
+    if quad is None:
+        quad = find_box_quad(bgr)
+    if quad is None:
+        raise ValueError("no blue box found")
+    tl, tr, br, bl = quad
+    out_w = int(max(np.linalg.norm(tr - tl), np.linalg.norm(br - bl)))
+    out_h = int(max(np.linalg.norm(bl - tl), np.linalg.norm(br - tr)))
+    dst = np.array([[0, 0], [out_w - 1, 0], [out_w - 1, out_h - 1], [0, out_h - 1]],
+                   dtype="float32")
+    Mwarp = cv2.getPerspectiveTransform(quad, dst)
+    out = cv2.warpPerspective(bgr, Mwarp, (out_w, out_h))
+    # Core boxes are wider than tall; rotate if we caught it portrait.
+    if out_h > out_w:
+        out = cv2.rotate(out, cv2.ROTATE_90_CLOCKWISE)
+    return out
+
+
+if __name__ == "__main__":
+    img = cv2.imread("data/sample/0-4.jpg")
+    assert img is not None, "sample image missing"
+    quad = find_box_quad(img)
+    assert quad is not None, "failed to find the central box"
+    out = crop_box(img, quad)
+    # The central box should be landscape and a real chunk of the frame.
+    assert out.shape[1] > out.shape[0], f"expected landscape crop, got {out.shape}"
+    assert out.size > 0.1 * img.size, "crop suspiciously small"
+    cv2.imwrite("data/sample/0-4_crop.jpg", out)
+    print("ok:", out.shape, "-> data/sample/0-4_crop.jpg")

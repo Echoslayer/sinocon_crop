@@ -1,0 +1,13 @@
+[project]
+name = "sinocon-crop"
+version = "0.1.0"
+description = "Crop the central core-sample box from a photo and perspective-correct it"
+requires-python = ">=3.10"
+dependencies = [
+    "opencv-python>=4.9",
+    "numpy>=1.26",
+    "jupyter>=1.0",
+    "matplotlib>=3.8",
+    # ponytail: color segmentation does the job; uncomment if you switch to a YOLO detector
+    # "ultralytics>=8.2",
+]
