@@ -13,7 +13,7 @@
 - **盡量**：①少帶左右無關地板；②拉成正立矩形（箱子本身變形拉不直時，盡力即可）。
 - **可選**：速度快、可後用、解耦。
 
-註：notebook 的 ORB `edge_gap` 是 SHOULD 等級的對齊分數，不直接判 MUST 的通過與否。
+直接判 MUST 過/不過用 `grade.grade(crop)`（免 ground truth）；ORB `edge_gap` 只是 SHOULD 等級的對齊分數。
 
 ## 狀態 / Status
 
@@ -38,6 +38,13 @@ cv2.imwrite("out.jpg", out)
 
 大圖想快一點：在縮圖上偵測、原圖裁切（偵測 ~40× 快、結果幾乎不變）—
 見 `crop_box.ipynb` 的 `crop_fast` cell。
+
+判一張裁切有沒有過 MUST（免 ground truth）：
+
+```python
+import grade
+grade.grade(out)   # {'pass': True, 'complete': True, 'single_box': True, 'aspect': 2.91, ...}
+```
 
 ## 做法 / How it works (`crop.py`)
 
