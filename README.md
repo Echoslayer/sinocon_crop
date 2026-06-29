@@ -17,9 +17,13 @@
 
 ## 狀態 / Status
 
-`data/BH-TA-2B`（47 張）全數通過 MUST（上緣、右緣不切、單一箱）：全解析度 `crop_box` 47/47；
-`crop_must`（快路徑 + 退回全解析度）也 47/47。上/右緣不切是靠四角的**上緣與右緣用外緣（minAreaRect）**、
-左下角貼邊；緊疊上緣用 rim band 收進完整頂 rim。
+傳統 `crop.py` 為主線：`data/BH-TA-2B`（47 張）全數通過 MUST（上緣、右緣不切、單一箱）——
+全解析度 `crop_box` 47/47、`crop_must`（快路徑 + 退回全解析度）也 47/47。上/右緣不切是靠四角的
+**上緣與右緣用外緣（minAreaRect）**、左下角貼邊；緊疊上緣用 rim band 收進完整頂 rim。
+
+**YOLO 路線**（概念驗證，ADR 0004）：首輪 5-fold CV 為 42/47 MUST（vs 傳統 47/47），
+失敗多為 OBB 貼太緊切到上/右緣。已依改進 #1 把 `yolo_dataprep` 標註的**上/右緣外推 4%**
+（`obb_label(mtop,mright)`），正在重訓比較中。
 
 ## 安裝 / Setup
 
