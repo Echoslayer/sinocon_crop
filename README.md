@@ -21,9 +21,9 @@
 全解析度 `crop_box` 47/47、`crop_must`（快路徑 + 退回全解析度）也 47/47。上/右緣不切是靠四角的
 **上緣與右緣用外緣（minAreaRect）**、左下角貼邊；緊疊上緣用 rim band 收進完整頂 rim。
 
-**YOLO 路線**（概念驗證，ADR 0004）：首輪 5-fold CV 為 42/47 MUST（vs 傳統 47/47），
-失敗多為 OBB 貼太緊切到上/右緣。已依改進 #1 把 `yolo_dataprep` 標註的**上/右緣外推 4%**
-（`obb_label(mtop,mright)`），正在重訓比較中。
+**YOLO 路線**（概念驗證，ADR 0004/0005）：純 YOLO(obb) 最佳 ~42/47 MUST（貼緊標註），
+仍輸傳統 47/47。標註**外推 +4% 反而更差（5/47）**——嚴格邊 MUST 是雙側限制，overshoot 會吃到地面、
+undershoot 會切 cores，YOLO 回歸打不中精準 rim 邊（ADR 0005）。故不外推、傳統法為主。
 
 ## 安裝 / Setup
 
