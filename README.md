@@ -40,6 +40,9 @@ out = crop.crop_box(cv2.imread("data/sample/0-4.jpg"))   # 回傳校正後的中
 cv2.imwrite("out.jpg", out)
 ```
 
+**Google Colab 一鍵版**：`colab_crop.ipynb`——完全獨立（無外部 import、缺套件才 `pip install`），
+上傳單張圖或指定資料夾即可裁切 + 判 MUST。
+
 大圖想快一點：在縮圖上偵測、原圖裁切（偵測 ~40× 快、結果幾乎不變）—
 見 `crop_box.ipynb` 的 `crop_fast` cell。
 
